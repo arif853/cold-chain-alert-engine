@@ -1,10 +1,10 @@
-# Cold-Chain Alert Engine (Laravel 12 · MySQL · Redis queues · Sanctum)
+# Cold-Chain Alert Engine (Laravel 13 · MySQL · Redis queues · Sanctum)
 
 Multi-tenant backend: sensors post readings → queue evaluates tenant alert rules → state changes send **signed, retried webhooks**.
 
 ## 1. Setup
 
-This repo is the application layer (overlay) of a standard Laravel 12 project.
+This repo is the application layer (overlay) of a standard Laravel 13 project.
 
 ```bash
 composer create-project laravel/laravel cold-chain && cd cold-chain
