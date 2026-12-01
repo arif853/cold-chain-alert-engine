@@ -4,25 +4,126 @@ Multi-tenant backend: sensors post readings → queue evaluates tenant alert rul
 
 ## 1. Setup
 
-This repo is the application layer (overlay) of a standard Laravel 13 project.
+এই project-টি একটি complete Laravel 13 application। 
+
+### প্রয়োজনীয় software
+
+- PHP 8.3 বা তার বেশি (Laravel 13 এবং Composer setup-এর জন্য)
+- Composer 2
+- Node.js ও npm
+- Docker Desktop এবং Docker Compose, অথবা local MySQL 8.4 ও Redis 7
+- Git (GitHub clone পদ্ধতির জন্য)
+
+### A. GitHub থেকে setup
 
 ```bash
-composer create-project laravel/laravel cold-chain && cd cold-chain
-php artisan install:api                 # Sanctum + routes/api.php
-# copy this repo's files over the project (overwrites bootstrap/app.php, routes/*, User.php, AppServiceProvider.php, Controller.php)
-docker compose up -d                    # MySQL 8 + Redis 7 (dev dependencies)
-cat .env.cold-chain.example >> .env     # then remove the duplicated DB_*/QUEUE_* lines Laravel already had
-composer require predis/predis          # (or enable phpredis)
+git clone https://github.com/arif853/cold-chain-alert-engine.git
+cd cold-chain-alert-engine
+```
+
+### B. ZIP download করে setup
+
+1. GitHub repository-এর **Code > Download ZIP** থেকে ZIP download করুন।
+2. ZIP-টি extract করুন।
+3. Terminal-এ extracted project folder-এ যান।
+
+Windows PowerShell:
+
+```powershell
+cd C:\path\to\cold-chain-alert-engine
+```
+
+macOS/Linux:
+
+```bash
+cd /path/to/cold-chain-alert-engine
+```
+
+### Dependencies ও environment
+
+Project folder-এ terminal খুলুন এবং dependency install করুন:
+
+```bash
+composer install
+npm install
+```
+
+Environment file তৈরি করুন:
+
+```bash
+# macOS/Linux
+cp .env.example .env
+
+# Windows PowerShell
+Copy-Item .env.example .env
+```
+
+`php artisan key:generate` command দিয়ে application key তৈরি করুন।
+
+```bash
 php artisan key:generate
-php artisan migrate --seed              # seeds 2 tenants; prints each tenant's sensor API key ONCE
+```
 
-# 3 long-running processes
+### Database ও Redis চালু করা
+
+Docker ব্যবহার করলে:
+
+```bash
+docker compose up -d
+```
+
+`docker-compose.yml`-এর MySQL ও Redis credentials নিচের মতো `.env`-তে ব্যবহার করুন:
+
+```dotenv
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=cold_chain
+DB_USERNAME=root
+DB_PASSWORD=root
+
+QUEUE_CONNECTION=redis
+REDIS_CLIENT=phpredis
+REDIS_HOST=127.0.0.1
+REDIS_PORT=6379
+REDIS_PASSWORD=null
+
+WEBHOOK_ALLOW_PRIVATE=true
+```
+
+`phpredis` PHP extension না থাকলে Composer-এর `predis/predis` dependency ব্যবহার করতে `REDIS_CLIENT=predis` দিন।
+
+Docker না ব্যবহার করলে locally MySQL 8.4 database `cold_chain` ও Redis 7 চালু করে আপনার MySQL/Redis credentials অনুযায়ী `.env` পরিবর্তন করুন।
+
+Environment cache clear করুন, database migrate ও demo data seed করুন:
+
+```bash
+php artisan optimize:clear
+php artisan migrate --seed
+npm run build
+```
+
+Seed process দুইটি tenant তৈরি করবে এবং প্রতিটি tenant-এর sensor API key **একবার** terminal-এ দেখাবে। তাই key/credentials save করে রাখুন।
+
+### Application চালানো
+
+নিচের command আলাদা আলাদা terminal-এ চালান:
+
+```bash
 php artisan serve
-php artisan queue:work redis --queue=readings,default --tries=1   # reading processing + scheduled jobs
-php artisan queue:work redis --queue=webhooks                     # webhook delivery (own workers => isolation)
-php artisan schedule:work                                         # offline detection, every minute
+php artisan queue:work redis --queue=readings,default --tries=1
+php artisan queue:work redis --queue=webhooks
+php artisan schedule:work
+```
 
-php artisan test                        # PHPUnit: isolation, alert lifecycle, webhook retries, SSRF
+- `readings` worker sensor reading ও alert evaluation প্রক্রিয়া করে।
+- `webhooks` worker webhook delivery ও retry চালায়।
+- `schedule:work` প্রতি মিনিটে offline sensor check চালায়।
+
+Tests চালাতে:
+
+```bash
+php artisan test
 ```
 
 Demo accounts (password `password-123456`): `owner@acme.test`, `staff@acme.test`, `owner@globex.test`, `staff@globex.test`.
