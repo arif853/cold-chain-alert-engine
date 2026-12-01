@@ -1,0 +1,11 @@
+<?php
+
+namespace App\Enums;
+
+enum DeliveryStatus: string
+{
+    case Pending = 'pending';
+    case Retrying = 'retrying';
+    case Success = 'success';
+    case Failed = 'failed';
+}
